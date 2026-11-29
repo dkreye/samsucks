@@ -6,7 +6,10 @@ import { h, setTransform } from '../util/dom.js';
 import { createTile, fillTile, KINDS } from './tile.js';
 
 export class Grid {
-  constructor({ cols = 7, kind = 'grid', gapX = 41, gapY = 28, captionH = 70, edition = false, top = 0, height = 1080, getItem, total = 0, onFocus, onSelect, onNeed }) {
+  // `lead` items form a block of their own in front (e.g. smart collections):
+  // its short last row stays short and the rest starts on a new row, `leadGap`
+  // px further down. Indices in the block's gap are blank and never focused.
+  constructor({ cols = 7, kind = 'grid', gapX = 41, gapY = 28, captionH = 70, edition = false, top = 0, height = 1080, getItem, total = 0, onFocus, onSelect, onNeed, lead = 0, leadGap = 24 }) {
     if (edition) captionH += 27;
     this.cols = cols;
     this.size = KINDS[kind];
@@ -19,6 +22,8 @@ export class Grid {
     this.onNeed = onNeed;
     this.index = 0;
     this.scrollRow = 0;
+    this.lead = lead;
+    this.leadGap = leadGap;
 
     this.el = h('div', 'grid');
     this.el.style.top = top + 'px';
@@ -47,6 +52,19 @@ export class Grid {
 
   get rowCount() {
     return Math.ceil(this.total / this.cols);
+  }
+
+  // Index slots the lead block takes: whole rows.
+  get leadSlots() {
+    return Math.ceil(this.lead / this.cols) * this.cols;
+  }
+
+  isBlank(i) {
+    return i >= this.lead && i < this.leadSlots;
+  }
+
+  rowY(r) {
+    return r * this.stepY + (this.lead && r >= this.leadSlots / this.cols ? this.leadGap : 0);
   }
 
   setTotal(total) {
@@ -78,6 +96,11 @@ export class Grid {
       if (dy > 0 && Math.floor(next / this.cols) < this.rowCount) next = this.total - 1;
       else return false;
     }
+    if (this.isBlank(next)) {
+      // Sideways into the gap: stop; up/down into it: the block's last item.
+      if (dx) return false;
+      next = this.lead - 1;
+    }
     if (next === this.index) return false;
     this.focusIndex(next);
     return true;
@@ -85,6 +108,7 @@ export class Grid {
 
   focusIndex(i) {
     this.index = Math.max(0, Math.min(this.total - 1, i));
+    if (this.isBlank(this.index)) this.index = this.lead - 1;
     this.render();
     if (this.onFocus) this.onFocus(this.current(), this.index);
   }
@@ -106,11 +130,11 @@ export class Grid {
       if (slot.row === r) continue;
       slot.row = r;
       slot.el.style.visibility = '';
-      setTransform(slot.el, 'translateY(' + r * this.stepY + 'px)');
+      setTransform(slot.el, 'translateY(' + this.rowY(r) + 'px)');
       for (let c = 0; c < this.cols; c++) {
         const i = r * this.cols + c;
         const tile = slot.tiles[c];
-        if (i < this.total) {
+        if (i < this.total && !this.isBlank(i)) {
           tile.el.style.visibility = '';
           fillTile(tile, this.getItem(i) || null);
         } else {
@@ -126,8 +150,8 @@ export class Grid {
     }
     if (this.onNeed) this.onNeed(firstRow * this.cols, lastRow * this.cols + this.cols * 4);
 
-    setTransform(this.track, 'translateY(' + (-this.scrollRow * this.stepY) + 'px)');
+    setTransform(this.track, 'translateY(' + (-this.rowY(this.scrollRow)) + 'px)');
     const col = this.index % this.cols;
-    setTransform(this.ring, 'translate(' + (col * this.stepX - 8) + 'px,' + (focusRow * this.stepY - 8) + 'px)');
+    setTransform(this.ring, 'translate(' + (col * this.stepX - 8) + 'px,' + (this.rowY(focusRow) - 8) + 'px)');
   }
 }

@@ -3,7 +3,7 @@
 import { h, setText, show, setTransform, toggleClass } from '../util/dom.js';
 import { load } from './images.js';
 import { session } from '../session.js';
-import { progress, episodeLabel } from '../util/format.js';
+import { progress, episodeLabel, collectionCount } from '../util/format.js';
 
 export const KINDS = {
   poster: { w: 220, h: 330 },
@@ -61,6 +61,7 @@ function subFor(item, kind) {
       : episodeLabel(item) + '  ' + item.title;
   }
   if (item.type === 'season') return item.leafCount ? item.leafCount + ' episodes' : '';
+  if (item.type === 'collection') return collectionCount(item);
   return item.year || '';
 }
 

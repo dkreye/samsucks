@@ -3,6 +3,8 @@ import { request, withQuery, identity } from './client.js';
 
 const SUPPORTED_HUB_TYPES = { movie: 1, show: 1, episode: 1, season: 1, mixed: 1, clip: 1 };
 
+export const isSmartCollection = c => c.smart === true || c.smart === 1 || c.smart === '1';
+
 export class Server {
   constructor({ uri, token, name, id }) {
     this.uri = uri;
@@ -90,7 +92,7 @@ export class Server {
     const tags = (item.Collection || []).map(c => c.tag);
     if (!tags.length || !item.librarySectionID) return [];
     const own = String(item.librarySectionID);
-    const smart = c => c.smart === true || c.smart === 1 || c.smart === '1';
+    const smart = isSmartCollection;
     let secs = await this.sections();
     if (!secs.some(s => String(s.key) === own)) secs = [{ key: own, title: '' }].concat(secs);
     const lists = await Promise.all(secs.map(s =>
@@ -100,6 +102,18 @@ export class Server {
     const load = x => this.children(x.c.ratingKey).then(items => ({ title: x.c.title, section: x.s.title, items }));
     return Promise.all(all.filter(x => String(x.s.key) === own).map(main =>
       Promise.all([main].concat(all.filter(o => String(o.s.key) !== own && o.c.title === main.c.title)).map(load))));
+  }
+
+  // A library's collections (manual and smart), A–Z; and one collection's
+  // items in its own order.
+  async sectionCollections(sectionId) {
+    const mc = await this.get('/library/sections/' + sectionId + '/collections', null, { maxAge: 300000 });
+    return mc.Metadata || [];
+  }
+
+  async collectionItems(ratingKey) {
+    const mc = await this.get('/library/collections/' + ratingKey + '/children', { excludeFields: 'summary,tagline' });
+    return mc.Metadata || [];
   }
 
   // Video playlists, and the items of one in playlist order.

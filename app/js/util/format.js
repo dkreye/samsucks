@@ -19,6 +19,12 @@ export function episodeLabel(item) {
   return 'S' + (item.parentIndex || 0) + ' · E' + (item.index || 0);
 }
 
+// "12 items" for a collection, '' when the server didn't count.
+export function collectionCount(item) {
+  const n = item.childCount;
+  return n == null ? '' : n + (Number(n) === 1 ? ' item' : ' items');
+}
+
 // The line under a title: "Director's Cut · 2019 · PG-13 · 2h 4m" style.
 export function metaLine(item) {
   const parts = [];
@@ -30,7 +36,8 @@ export function metaLine(item) {
     parts.push(item.year);
   }
   if (item.contentRating) parts.push(item.contentRating);
-  if (item.type === 'show' && item.childCount) parts.push(item.childCount + (item.childCount === 1 ? ' season' : ' seasons'));
+  if (item.type === 'collection') { if (item.childCount != null) parts.push(collectionCount(item)); }
+  else if (item.type === 'show' && item.childCount) parts.push(item.childCount + (item.childCount === 1 ? ' season' : ' seasons'));
   else if (item.duration) parts.push(duration(item.duration));
   if (item.audienceRating) parts.push('★ ' + Number(item.audienceRating).toFixed(1));
   return parts.join('  ·  ');
