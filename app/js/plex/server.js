@@ -74,6 +74,45 @@ export class Server {
     return item;
   }
 
+  // All editions of a movie: same guid in the same library.
+  async editions(item) {
+    if (item.type !== 'movie' || !item.guid || !item.librarySectionID) return [];
+    const mc = await this.get('/library/sections/' + item.librarySectionID + '/all', {
+      type: 1, title: item.title, excludeFields: 'summary,tagline',
+    });
+    return (mc.Metadata || []).filter(m => m.guid === item.guid);
+  }
+
+  // The item's manual (non-smart) collections, each followed by the manual
+  // collections of the same name in the other libraries:
+  // [[{ title, section, items }, …same name elsewhere], …]
+  async collections(item) {
+    const tags = (item.Collection || []).map(c => c.tag);
+    if (!tags.length || !item.librarySectionID) return [];
+    const own = String(item.librarySectionID);
+    const smart = c => c.smart === true || c.smart === 1 || c.smart === '1';
+    let secs = await this.sections();
+    if (!secs.some(s => String(s.key) === own)) secs = [{ key: own, title: '' }].concat(secs);
+    const lists = await Promise.all(secs.map(s =>
+      this.get('/library/sections/' + s.key + '/collections', null, { maxAge: 300000 })
+        .then(mc => (mc.Metadata || []).filter(c => tags.indexOf(c.title) !== -1 && !smart(c)).map(c => ({ c, s })), () => [])));
+    const all = [].concat.apply([], lists);
+    const load = x => this.children(x.c.ratingKey).then(items => ({ title: x.c.title, section: x.s.title, items }));
+    return Promise.all(all.filter(x => String(x.s.key) === own).map(main =>
+      Promise.all([main].concat(all.filter(o => String(o.s.key) !== own && o.c.title === main.c.title)).map(load))));
+  }
+
+  // Video playlists, and the items of one in playlist order.
+  async playlists() {
+    const mc = await this.get('/playlists', { playlistType: 'video' });
+    return mc.Metadata || [];
+  }
+
+  async playlistItems(ratingKey) {
+    const mc = await this.get('/playlists/' + ratingKey + '/items');
+    return mc.Metadata || [];
+  }
+
   async children(ratingKey) {
     const mc = await this.get('/library/metadata/' + ratingKey + '/children', { excludeAllLeaves: 1 });
     return mc.Metadata || [];

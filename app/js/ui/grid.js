@@ -6,7 +6,8 @@ import { h, setTransform } from '../util/dom.js';
 import { createTile, fillTile, KINDS } from './tile.js';
 
 export class Grid {
-  constructor({ cols = 7, kind = 'grid', gapX = 41, gapY = 28, captionH = 70, top = 0, height = 1080, getItem, total = 0, onFocus, onSelect, onNeed }) {
+  constructor({ cols = 7, kind = 'grid', gapX = 41, gapY = 28, captionH = 70, edition = false, top = 0, height = 1080, getItem, total = 0, onFocus, onSelect, onNeed }) {
+    if (edition) captionH += 27;
     this.cols = cols;
     this.size = KINDS[kind];
     this.stepX = this.size.w + gapX;
@@ -34,7 +35,7 @@ export class Grid {
       const rowEl = h('div', 'grid-row', this.track);
       const tiles = [];
       for (let c = 0; c < cols; c++) {
-        const tile = createTile(kind, { caption: true });
+        const tile = createTile(kind, { caption: true, edition });
         setTransform(tile.el, 'translateX(' + c * this.stepX + 'px)');
         rowEl.appendChild(tile.el);
         tiles.push(tile);

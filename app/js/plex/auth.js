@@ -77,3 +77,70 @@ export async function connect(resource) {
   }
   throw new Error('Could not reach ' + resource.name);
 }
+
+// ---------- Plex Home: managed users ----------
+// Listing and switching always use the account (admin) token.
+
+function normUser(u) {
+  const flag = v => v === true || v === 1 || v === '1' || v === 'true';
+  return {
+    id: u.id, uuid: u.uuid, title: u.title || u.username || u.name,
+    thumb: u.thumb, protected: flag(u.protected), admin: flag(u.admin), restricted: flag(u.restricted),
+  };
+}
+
+function parseXmlUsers(text) {
+  const doc = new DOMParser().parseFromString(text, 'text/xml');
+  return Array.prototype.map.call(doc.getElementsByTagName('User'), el => {
+    const u = {};
+    Array.prototype.forEach.call(el.attributes, a => { u[a.name] = a.value; });
+    return u;
+  });
+}
+
+function findToken(text) {
+  if (!text) return null;
+  if (text.charAt(0) === '{') {
+    const o = JSON.parse(text);
+    const u = o.user || o;
+    return u.authToken || u.authenticationToken || null;
+  }
+  const m = text.match(/(?:authenticationToken|authToken)="([^"]+)"/);
+  return m ? m[1] : null;
+}
+
+export async function getHomeUsers(token) {
+  try {
+    const r = await request(TV + '/home/users', { token });
+    const list = Array.isArray(r) ? r : (r.users || []);
+    if (list.length) return list.map(normUser);
+  } catch (e) {
+    if (e.status === 401) throw e;
+    warn('v2 home/users failed, trying v1', e.message);
+  }
+  const res = await request('https://plex.tv/api/home/users', { token, raw: true });
+  const text = await res.text();
+  const list = text.charAt(0) === '{'
+    ? ((JSON.parse(text).MediaContainer || {}).User || [])
+    : parseXmlUsers(text);
+  return list.map(normUser);
+}
+
+// Returns the auth token for `user`. A wrong PIN rejects with status 401/403/422.
+export async function switchHomeUser(token, user, pin) {
+  const params = pin ? { pin } : undefined;
+  if (user.uuid) {
+    try {
+      const res = await request(TV + '/home/users/' + user.uuid + '/switch', { method: 'POST', token, params, raw: true });
+      const t = findToken(await res.text());
+      if (t) return t;
+    } catch (e) {
+      if (e.status === 401 || e.status === 403 || e.status === 422) throw e;
+      warn('v2 switch failed, trying v1', e.message);
+    }
+  }
+  const res = await request('https://plex.tv/api/home/users/' + user.id + '/switch', { method: 'POST', token, params, raw: true });
+  const t = findToken(await res.text());
+  if (!t) throw new Error('No token for ' + user.title);
+  return t;
+}

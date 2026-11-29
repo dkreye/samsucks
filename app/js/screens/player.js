@@ -52,7 +52,7 @@ function cleanSubtitle(text) {
     .replace(/\\N/g, '\n');
 }
 
-export function PlayerScreen(initial, { offset = null } = {}) {
+export function PlayerScreen(initial, { offset = null, queue = null, queueIndex = 0 } = {}) {
   const el = h('div', 'screen player');
   const stage = h('div', 'player-stage', el);
   const subs = h('div', 'subs', el);
@@ -466,8 +466,13 @@ export function PlayerScreen(initial, { offset = null } = {}) {
     report('stopped');
     clearInterval(timelineTimer);
     player.close();
-    if (item.type !== 'episode') { exit(); return; }
-    try { nextItem = await nextEpisode(); } catch (e) { nextItem = null; }
+    if (queue) {
+      // Playing a playlist: the next entry, whatever its type.
+      nextItem = queue[queueIndex + 1] || null;
+    } else {
+      if (item.type !== 'episode') { exit(); return; }
+      try { nextItem = await nextEpisode(); } catch (e) { nextItem = null; }
+    }
     if (!alive) return;
     if (!nextItem) { exit(); return; }
     let left = 10;
@@ -475,7 +480,9 @@ export function PlayerScreen(initial, { offset = null } = {}) {
     const render = () => {
       upnext.innerHTML = '';
       h('div', 'upnext-label', upnext).textContent = 'Up next in ' + left;
-      h('div', 'upnext-title', upnext).textContent = episodeLabel(nextItem) + '   ' + nextItem.title;
+      h('div', 'upnext-title', upnext).textContent = nextItem.type === 'episode'
+        ? (queue ? nextItem.grandparentTitle + '   ' : '') + episodeLabel(nextItem) + '   ' + nextItem.title
+        : nextItem.title + (nextItem.editionTitle ? '   ' + nextItem.editionTitle : '');
       h('div', 'upnext-hint', upnext).textContent = 'OK to play now · Back to stop';
     };
     render();
@@ -488,7 +495,7 @@ export function PlayerScreen(initial, { offset = null } = {}) {
 
   function playNext() {
     clearInterval(upnextTimer);
-    router.replace(PlayerScreen(nextItem, { offset: 0 }));
+    router.replace(PlayerScreen(nextItem, queue ? { offset: 0, queue, queueIndex: queueIndex + 1 } : { offset: 0 }));
   }
 
   function exit() {

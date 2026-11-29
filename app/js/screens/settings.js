@@ -24,7 +24,8 @@ export function SettingsScreen() {
     list.innerHTML = '';
     items = [
       { label: 'Server', value: session.server ? session.server.name : '—', run: switchServer },
-      { label: 'Signed in as', value: session.user ? session.user.title : '—', run: doSignOut, action: 'Sign out' },
+      { label: 'User', value: session.user ? session.user.title : '—', run: restart, action: 'Switch' },
+      { label: 'Plex account', value: 'Sign out', run: doSignOut },
       { label: 'Performance overlay', value: hudEnabled() ? 'On' : 'Off', run: () => { setHud(!hudEnabled()); build(); } },
       // For before/after recordings: brings back the full-screen gradients that took ~2s per repaint.
       { label: 'Demo: original slow renderer', value: legacyGradients() ? 'On' : 'Off', run: () => { setLegacyGradients(!legacyGradients()); build(); } },

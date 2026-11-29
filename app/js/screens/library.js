@@ -8,7 +8,7 @@ import { prefetch } from '../ui/images.js';
 import { isFast } from '../input.js';
 import { openItem, playItem } from '../nav.js';
 import { error } from '../util/log.js';
-import { metaLine } from '../util/format.js';
+import { setMeta } from '../util/format.js';
 
 const PAGE = 140;
 const SORTS = [
@@ -38,7 +38,7 @@ export function LibraryScreen(section) {
   const type = section.type === 'show' ? 2 : 1;
 
   const grid = new Grid({
-    top: 200, height: 880, total: 0,
+    top: 200, height: 880, total: 0, edition: type === 1,
     getItem: i => items[i],
     onFocus: (item, index) => {
       // Warm posters for the row just past the recycled pool.
@@ -49,7 +49,7 @@ export function LibraryScreen(section) {
         }
       }
       if (!item) { setText(focusInfo, ''); return; }
-      setText(focusInfo, item.title + '   ' + metaLine(item));
+      setMeta(focusInfo, item.title + '   ', item);
       ambience.set(item.UltraBlurColors);
     },
     onSelect: item => openItem(item),

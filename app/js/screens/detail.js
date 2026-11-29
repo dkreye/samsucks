@@ -3,7 +3,7 @@ import { h, setText, setTransform, toggleClass } from '../util/dom.js';
 import { useAmbience, HeroArt } from '../ui/backdrop.js';
 import { Row } from '../ui/row.js';
 import { session } from '../session.js';
-import { metaLine, clock, episodeLabel } from '../util/format.js';
+import { setMeta, clock, episodeLabel, duration } from '../util/format.js';
 import { clearLogo } from './home.js';
 import * as icons from '../ui/icons.js';
 import * as router from '../router.js';
@@ -26,6 +26,8 @@ export function DetailScreen(initial, { autoplay = false } = {}) {
   const buttonsEl = h('div', 'detail-buttons', body);
   const seasonsEl = h('div', 'detail-seasons', body);
   const episodesWrap = h('div', 'detail-episodes', body);
+  const editionsWrap = h('div', 'detail-editions', body);
+  const collectionsWrap = h('div', 'detail-collections', body);
 
   let item = initial;
   let buttons = [];
@@ -33,6 +35,9 @@ export function DetailScreen(initial, { autoplay = false } = {}) {
   let seasons = [];
   let seasonIndex = 0;
   let episodes = null;
+  let editions = null; // Row of the movie's editions, when it has more than one
+  let collections = []; // one Row per manual collection containing the movie
+  let collIndex = 0;    // which collection row has focus when zone === 'coll'
   let zone = 'buttons';
   let alive = true;
   let shown = false;
@@ -53,7 +58,7 @@ export function DetailScreen(initial, { autoplay = false } = {}) {
       setText(title, showTitle);
     }
     setText(sub, item.type === 'episode' ? episodeLabel(item) + '   ' + item.title : (item.tagline || ''));
-    setText(meta, metaLine(item));
+    setMeta(meta, '', item);
     const genres = (item.Genre || []).slice(0, 3).map(g => g.tag);
     const people = (item.Director || []).slice(0, 1).map(d => 'Directed by ' + d.tag)
       .concat((item.Role || []).length ? ['Starring ' + item.Role.slice(0, 3).map(r => r.tag).join(', ')] : []);
@@ -114,7 +119,12 @@ export function DetailScreen(initial, { autoplay = false } = {}) {
       toggleClass(s.el, 'current', i === seasonIndex);
     });
     if (episodes) episodes.row.setActive(zone === 'episodes');
-    setTransform(body, zone === 'buttons' ? 'translateY(0)' : 'translateY(' + (-SHIFT) + 'px)');
+    if (editions) editions.setActive(zone === 'editions');
+    collections.forEach((r, i) => r.setActive(zone === 'coll' && i === collIndex));
+    let shift = zone === 'buttons' ? 0 : SHIFT;
+    // Collection rows sit at the bottom: slide them up to where the editions row lands.
+    if (zone === 'coll') shift = Math.max(SHIFT, collectionsWrap.offsetTop + collections[collIndex].el.offsetTop - 160);
+    setTransform(body, 'translateY(' + (-shift) + 'px)');
     toggleClass(el, 'shifted', zone !== 'buttons');
   }
 
@@ -138,6 +148,73 @@ export function DetailScreen(initial, { autoplay = false } = {}) {
     renderFocus();
   }
 
+  // Resolves to the ratingKeys shown in the editions row ([] when there is none).
+  async function loadEditions() {
+    let list = await session.server.editions(item);
+    if (!alive) return [];
+    if (list.length < 2) {
+      if (editions) { editionsWrap.innerHTML = ''; editions = null; }
+      return [];
+    }
+    // Standard (no edition) first, the rest in server order.
+    // (explicit order: Chromium 69's sort isn't stable)
+    list = list.filter(m => !m.editionTitle).concat(list.filter(m => m.editionTitle));
+    // Tiles show title + year; show the edition and runtime there instead.
+    const tiles = list.map(m => Object.assign({}, m, {
+      title: m.editionTitle || '<Standard>',
+      year: m.duration ? duration(m.duration) : '',
+      movie: m,
+    }));
+    if (!editions) {
+      editions = new Row({
+        title: 'Editions', kind: 'poster', caption: true, items: tiles,
+        onSelect: t => {
+          if (t.ratingKey === item.ratingKey) { zone = 'buttons'; renderFocus(); return; }
+          router.replace(DetailScreen(t.movie));
+        },
+      });
+      editionsWrap.appendChild(editions.el);
+    } else {
+      editions.setItems(tiles);
+    }
+    editions.focusIndex(Math.max(0, tiles.findIndex(t => t.ratingKey === item.ratingKey)));
+    renderFocus();
+    return list.map(m => m.ratingKey);
+  }
+
+  async function loadCollections(editionKeysP) {
+    const groups = await session.server.collections(item);
+    const editionKeys = await editionKeysP;
+    if (!alive) return;
+    collectionsWrap.innerHTML = '';
+    // Smallest collection first (index as tie-break: Chromium 69's sort isn't stable),
+    // each followed by its namesakes from the other libraries.
+    // A collection holding nothing but this item is skipped (its namesakes still show).
+    const onlyThis = c => c.items.length === 1 && c.items[0].ratingKey === item.ratingKey;
+    // Same as the editions row: skip it too.
+    const sameAsEditions = c => editionKeys.length > 0 && c.items.length === editionKeys.length
+      && c.items.every(m => editionKeys.indexOf(m.ratingKey) !== -1);
+    const sorted = groups.map((g, i) => [g, i])
+      .sort((a, b) => a[0][0].items.length - b[0][0].items.length || a[1] - b[1]).map(p => p[0]);
+    const rows = [].concat.apply([], sorted.map(g => (onlyThis(g[0]) || sameAsEditions(g[0]) ? [] : [{ title: g[0].title, items: g[0].items }])
+      .concat(g.slice(1).map(c => ({ title: c.title + ' <' + c.section + '>', items: c.items })))))
+      .filter(c => c.items.length);
+    collections = rows.map(c => {
+      const row = new Row({
+        title: c.title, kind: 'poster', caption: true, edition: true, items: c.items,
+        onSelect: m => {
+          if (m.ratingKey === item.ratingKey) { zone = 'buttons'; renderFocus(); return; }
+          router.push(DetailScreen(m));
+        },
+      });
+      collectionsWrap.appendChild(row.el);
+      row.focusIndex(Math.max(0, c.items.findIndex(m => m.ratingKey === item.ratingKey)));
+      return row;
+    });
+    if (zone === 'coll' && collIndex >= collections.length) zone = 'buttons';
+    renderFocus();
+  }
+
   async function load() {
     try {
       let key = item.ratingKey;
@@ -155,6 +232,13 @@ export function DetailScreen(initial, { autoplay = false } = {}) {
         seasonIndex = pref >= 0 ? pref : (deckSeason >= 0 ? deckSeason : 0);
         renderSeasons();
         if (seasons[seasonIndex]) await loadEpisodes(seasons[seasonIndex]);
+      }
+      // Collections wait for the editions so a duplicate of that row can be dropped.
+      const editionKeys = item.type === 'movie'
+        ? loadEditions().catch(e => { error('editions failed', e); return []; })
+        : Promise.resolve([]);
+      if (item.type === 'movie' || item.type === 'show') {
+        loadCollections(editionKeys).catch(e => error('collections failed', e));
       }
       renderButtons();
       if (autoplay) {
@@ -189,9 +273,13 @@ export function DetailScreen(initial, { autoplay = false } = {}) {
     const order = ['buttons'];
     if (seasons.length > 1) order.push('seasons');
     if (episodes) order.push('episodes');
-    const i = order.indexOf(zone) + dir;
+    if (editions) order.push('editions');
+    collections.forEach((r, i) => order.push('coll:' + i));
+    const i = order.indexOf(zone === 'coll' ? 'coll:' + collIndex : zone) + dir;
     if (i < 0 || i >= order.length) return;
-    zone = order[i];
+    const next = order[i].split(':');
+    zone = next[0];
+    if (next[1] !== undefined) collIndex = +next[1];
     renderFocus();
   }
 
@@ -211,7 +299,11 @@ export function DetailScreen(initial, { autoplay = false } = {}) {
       if (action === 'up') { moveZone(-1); return true; }
       if (action === 'down') { moveZone(1); return true; }
       if (action === 'play' || action === 'playpause') {
-        const t = zone === 'episodes' ? episodes.row.current() : target();
+        // A show in a collection row: open it (Play needs an episode).
+        if (zone === 'coll' && collections[collIndex].current().type !== 'movie') { collections[collIndex].select(); return true; }
+        const t = zone === 'episodes' ? episodes.row.current()
+          : zone === 'editions' ? editions.current().movie
+          : zone === 'coll' ? collections[collIndex].current() : target();
         if (t) playItem(t, { offset: t.viewOffset || 0 });
         return true;
       }
@@ -235,6 +327,15 @@ export function DetailScreen(initial, { autoplay = false } = {}) {
         if (action === 'right') { episodes.row.move(1); return true; }
         if (action === 'enter') { episodes.row.select(); return true; }
         if (action === 'info') { router.push(DetailScreen(episodes.row.current())); return true; }
+      } else if (zone === 'editions') {
+        if (action === 'left') { editions.move(-1); return true; }
+        if (action === 'right') { editions.move(1); return true; }
+        if (action === 'enter') { editions.select(); return true; }
+      } else if (zone === 'coll') {
+        const row = collections[collIndex];
+        if (action === 'left') { row.move(-1); return true; }
+        if (action === 'right') { row.move(1); return true; }
+        if (action === 'enter') { row.select(); return true; }
       }
       if (action === 'back' && zone !== 'buttons') { zone = 'buttons'; renderFocus(); return true; }
       return false;

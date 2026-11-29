@@ -12,7 +12,7 @@ export const KINDS = {
   episode: { w: 384, h: 216 },
 };
 
-export function createTile(kind, { caption = false } = {}) {
+export function createTile(kind, { caption = false, edition = false } = {}) {
   const size = KINDS[kind];
   const el = h('div', 'tile tile-' + kind);
   const frame = h('div', 'tile-frame', el);
@@ -26,13 +26,18 @@ export function createTile(kind, { caption = false } = {}) {
   const fill = h('i', '', bar);
   let cap = null;
   let sub = null;
+  let ed = null;
   if (caption) {
     cap = h('div', 'tile-cap', el);
     cap.style.width = size.w + 'px';
+    if (edition) {
+      ed = h('div', 'tile-ed', el);
+      ed.style.width = size.w + 'px';
+    }
     sub = h('div', 'tile-sub', el);
     sub.style.width = size.w + 'px';
   }
-  return { el, img, ph, badge, bar, fill, cap, sub, kind, size, item: null };
+  return { el, img, ph, badge, bar, fill, cap, sub, ed, kind, size, item: null };
 }
 
 function artFor(item, kind) {
@@ -68,6 +73,7 @@ export function fillTile(tile, item) {
     show(tile.bar, false);
     show(tile.badge, false);
     if (tile.cap) { setText(tile.cap, ''); setText(tile.sub, ''); }
+    if (tile.ed) { setText(tile.ed, ''); show(tile.ed, false); }
     return;
   }
   const kind = tile.kind;
@@ -96,5 +102,9 @@ export function fillTile(tile, item) {
   if (tile.cap) {
     setText(tile.cap, kind === 'episode' ? item.title : titleFor(item, kind));
     setText(tile.sub, kind === 'episode' ? episodeLabel(item) + (item.duration ? '  ·  ' + Math.round(item.duration / 60000) + 'm' : '') : subFor(item, kind));
+  }
+  if (tile.ed) {
+    setText(tile.ed, item.editionTitle || '');
+    show(tile.ed, !!item.editionTitle);
   }
 }

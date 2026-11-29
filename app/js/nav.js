@@ -5,6 +5,7 @@ import { LibraryScreen } from './screens/library.js';
 import { PlayerScreen } from './screens/player.js';
 import { SearchScreen } from './screens/search.js';
 import { SettingsScreen } from './screens/settings.js';
+import { PlaylistsScreen } from './screens/playlists.js';
 
 export function openItem(item) {
   if (item.type === 'clip') { playItem(item); return; }
@@ -26,6 +27,10 @@ export function openLibrary(section) {
 
 export function openSearch() {
   router.push(SearchScreen());
+}
+
+export function openPlaylists() {
+  router.push(PlaylistsScreen());
 }
 
 export function openSettings() {

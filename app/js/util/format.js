@@ -19,9 +19,10 @@ export function episodeLabel(item) {
   return 'S' + (item.parentIndex || 0) + ' · E' + (item.index || 0);
 }
 
-// The line under a title: "2019 · PG-13 · 2h 4m" style.
+// The line under a title: "Director's Cut · 2019 · PG-13 · 2h 4m" style.
 export function metaLine(item) {
   const parts = [];
+  if (item.editionTitle) parts.push(item.editionTitle);
   if (item.type === 'episode') {
     parts.push(episodeLabel(item));
     if (item.originallyAvailableAt) parts.push(item.originallyAvailableAt.slice(0, 4));
@@ -33,6 +34,25 @@ export function metaLine(item) {
   else if (item.duration) parts.push(duration(item.duration));
   if (item.audienceRating) parts.push('★ ' + Number(item.audienceRating).toFixed(1));
   return parts.join('  ·  ');
+}
+
+// metaLine() into `el`, prefixed with `prefix`, with the edition set in bold.
+export function setMeta(el, prefix, item) {
+  const line = metaLine(item);
+  const ed = item.editionTitle;
+  const key = prefix + '\u0000' + line;
+  // el._text is setText()'s cache; null marks that we wrote last.
+  if (el._text === null && el._meta === key) return;
+  el._text = null;
+  el._meta = key;
+  const i = ed ? line.indexOf(ed) : -1;
+  if (i < 0) { el.textContent = prefix + line; return; }
+  el.textContent = prefix + line.slice(0, i);
+  const b = document.createElement('b');
+  b.className = 'edition';
+  b.textContent = ed;
+  el.appendChild(b);
+  el.appendChild(document.createTextNode(line.slice(i + ed.length)));
 }
 
 export function progress(item) {

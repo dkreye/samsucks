@@ -4,11 +4,11 @@ import { h, setText, setTransform, toggleClass } from '../util/dom.js';
 import { Row } from '../ui/row.js';
 import { useAmbience, HeroArt } from '../ui/backdrop.js';
 import { session } from '../session.js';
-import { metaLine } from '../util/format.js';
+import { setMeta } from '../util/format.js';
 import { isFast } from '../input.js';
 import * as store from '../util/store.js';
 import * as icons from '../ui/icons.js';
-import { openItem, playItem, openLibrary, openSearch, openSettings } from '../nav.js';
+import { openItem, playItem, openLibrary, openSearch, openSettings, openPlaylists } from '../nav.js';
 import { error, log } from '../util/log.js';
 
 const ROWS_TOP = 600;
@@ -19,7 +19,7 @@ function slimHub(hub) {
   const keep = ['ratingKey', 'key', 'type', 'title', 'grandparentTitle', 'parentTitle', 'year', 'thumb', 'art',
     'grandparentThumb', 'grandparentArt', 'parentThumb', 'index', 'parentIndex', 'duration', 'viewOffset',
     'viewCount', 'leafCount', 'viewedLeafCount', 'childCount', 'contentRating', 'audienceRating', 'summary',
-    'originallyAvailableAt', 'UltraBlurColors', 'grandparentRatingKey', 'parentRatingKey', 'Image'];
+    'originallyAvailableAt', 'UltraBlurColors', 'grandparentRatingKey', 'parentRatingKey', 'Image', 'editionTitle'];
   return {
     hubIdentifier: hub.hubIdentifier, title: hub.title, type: hub.type,
     Metadata: hub.Metadata.map(m => {
@@ -73,21 +73,33 @@ export function HomeScreen() {
   let rowIndex = 0;
   let zone = 'rows';
   let navItems = [];
-  let navIndex = 0;
+  let navIndex = 1; // Home (Search sits in front of it)
   let navScroll = 0;
   let loadedAt = 0;
   let heroTimer = 0;
   let artTimer = 0;
   let reportedPaint = false;
 
+  // "Filme" and "Serien" always first, the rest in server order.
+  const FIRST = ['filme', 'serien'];
+  function orderSections(sections) {
+    const rank = s => { const i = FIRST.indexOf((s.title || '').trim().toLowerCase()); return i === -1 ? FIRST.length : i; };
+    return sections.map((s, i) => [s, i]).sort((a, b) => rank(a[0]) - rank(b[0]) || a[1] - b[1]).map(p => p[0]);
+  }
+
+  let hasPlaylists = false; // the Playlists entry only shows when there are any
+
   function buildNav(sections) {
+    sections = orderSections(sections);
     navTrack.innerHTML = '';
-    navItems = [{ label: 'Home', id: 'home' }]
+    navItems = [{ label: 'Search', id: 'search', icon: icons.search }, { label: 'Home', id: 'home' }]
+      .concat(hasPlaylists ? [{ label: 'Playlists', id: 'playlists' }] : [])
       .concat(sections.map(s => ({ label: s.title, id: 'section', section: s })))
-      .concat([{ label: 'Search', id: 'search', icon: icons.search }, { label: 'Settings', id: 'settings', icon: icons.gear }]);
+      .concat([{ label: 'Settings', id: 'settings', icon: icons.gear }]);
     navIndex = Math.min(navIndex, navItems.length - 1);
     navItems.forEach((n, i) => {
-      if (n.icon && !navItems[i - 1].icon) h('i', 'nav-sep', navTrack);
+      // Separator wherever icons and text items meet.
+      if (i > 0 && !n.icon !== !navItems[i - 1].icon) h('i', 'nav-sep' + (n.icon ? '' : ' nav-sep-start'), navTrack);
       n.el = h('div', 'nav-item' + (n.icon ? ' nav-icon' : ''), navTrack);
       if (n.icon) n.el.innerHTML = n.icon;
       else h('span', '', n.el).textContent = n.label;
@@ -135,7 +147,7 @@ export function HomeScreen() {
       heroTitle.style.display = '';
       setText(heroTitle, item.type === 'episode' ? item.grandparentTitle : item.title);
     }
-    setText(heroMeta, (item.type === 'episode' ? item.title + '  ·  ' : '') + metaLine(item));
+    setMeta(heroMeta, item.type === 'episode' ? item.title + '  ·  ' : '', item);
     setText(heroSummary, item.summary || '');
     ambience.set(item.UltraBlurColors);
     clearTimeout(artTimer);
@@ -201,10 +213,13 @@ export function HomeScreen() {
     const server = session.server;
     loadedAt = Date.now();
     try {
-      const [sections, hubs] = await Promise.all([server.sections(), server.hubs()]);
+      const [sections, hubs, playlists] = await Promise.all([
+        server.sections(), server.hubs(), server.playlists().catch(() => []),
+      ]);
+      hasPlaylists = playlists.length > 0;
       buildNav(sections);
       setHubs(hubs);
-      store.set('homeCache', { server: server.id, sections, hubs: hubs.map(slimHub) });
+      store.set('homeCache', { server: server.id, sections, hasPlaylists, hubs: hubs.map(slimHub) });
     } catch (e) {
       error('home load failed', e);
       if (!rows.length) setText(empty, 'Couldn\'t load from ' + server.name + '. Press OK to retry.');
@@ -213,6 +228,7 @@ export function HomeScreen() {
 
   const cached = store.get('homeCache');
   if (cached && session.server && cached.server === session.server.id) {
+    hasPlaylists = !!cached.hasPlaylists;
     buildNav(cached.sections || []);
     setHubs(cached.hubs || []);
   } else {
@@ -225,6 +241,7 @@ export function HomeScreen() {
   function activateNav(n) {
     if (n.id === 'section') openLibrary(n.section);
     else if (n.id === 'search') openSearch();
+    else if (n.id === 'playlists') openPlaylists();
     else if (n.id === 'settings') openSettings();
   }
 
