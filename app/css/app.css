@@ -130,11 +130,6 @@ html.playing .ambience { display: none; }
 }
 .nav-item span { display: block; padding-top: 1px; }
 .nav-item.current { color: var(--cream); }
-/* Current section: small coral dot under the label. */
-.nav-item.current::after {
-  content: ''; position: absolute; left: 50%; bottom: -10px; width: 6px; height: 6px;
-  margin-left: -3px; border-radius: 3px; background: var(--coral);
-}
 .nav-item.focus { background: var(--cream); color: var(--bg); }
 .nav-item.focus::after { display: none; }
 .nav-icon { width: 52px; padding: 0; }
@@ -223,6 +218,10 @@ html.playing .ambience { display: none; }
   margin-top: 14px; font: 600 22px var(--body); color: var(--cream);
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
+.tile-ed {
+  margin-top: 4px; font: 400 19px var(--body); color: var(--dim);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
 .tile-sub {
   margin-top: 4px; font: 400 19px var(--body); color: var(--dim);
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
@@ -263,6 +262,7 @@ html.fast .row-track, html.fast .rows-track, html.fast .grid-track, html.fast .r
 .detail-title { font: 700 108px/0.95 var(--display); max-width: 1150px; }
 .detail-sub { margin-top: 18px; font: 600 30px var(--body); min-height: 36px; }
 .detail-meta { margin-top: 12px; font: 500 26px var(--body); color: var(--dim); }
+.edition { font-weight: 700; color: var(--cream); }
 .detail-tags { margin-top: 10px; font: 400 22px var(--body); color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 1100px; }
 .detail-summary {
   margin-top: 22px; max-width: 980px; height: 156px;
@@ -288,6 +288,12 @@ html.fast .row-track, html.fast .rows-track, html.fast .grid-track, html.fast .r
 .pill.current { color: var(--cream); background: var(--faint); }
 .pill.focus { background: var(--cream); color: var(--bg); }
 .detail-episodes { position: relative; margin: 24px 0 0 -96px; width: 1920px; height: 330px; }
+.detail-editions { position: relative; margin: 60px 0 0 -96px; width: 1920px; }
+.detail-collections { position: relative; margin-left: -96px; width: 1920px; }
+.detail-editions .row, .detail-collections .row { position: relative; }
+.detail-collections .row { margin-top: 20px; }
+/* Movies have no seasons/episodes: don't reserve their space. */
+.detail-seasons:empty, .detail-episodes:empty { display: none; }
 
 /* ---------- player ---------- */
 
@@ -416,6 +422,28 @@ html.fast .row-track, html.fast .rows-track, html.fast .grid-track, html.fast .r
 .setting-value { color: var(--dim); font-weight: 500; }
 .setting.focus { background: var(--cream); color: var(--bg); }
 .setting.focus .setting-value { color: rgba(11, 13, 18, 0.65); }
+/* user picker */
+.user-btn { flex-direction: row; align-items: center; justify-content: flex-start; }
+.user-avatar {
+  position: relative; flex: none; width: 76px; height: 76px; margin-right: 28px; border-radius: 50%;
+  overflow: hidden; background: rgba(255, 247, 230, 0.12);
+  font: 700 38px/76px var(--display); text-align: center;
+}
+.user-avatar img { position: absolute; left: 0; top: 0; width: 100%; height: 100%; object-fit: cover; }
+.user-text { display: flex; flex-direction: column; }
+.user-btn.focus .user-avatar { background: rgba(11, 13, 18, 0.12); }
+
+/* user picker PIN entry */
+.pin { position: absolute; left: 160px; top: 260px; }
+.pin-label { font: 600 34px var(--body); }
+.pin-row { display: flex; margin-top: 36px; }
+.pin-digit {
+  width: 120px; height: 150px; margin-right: 24px; border-radius: 20px;
+  background: rgba(255, 247, 230, 0.06); font: 700 90px/150px var(--display); text-align: center;
+}
+.pin-digit.focus { background: var(--cream); color: var(--bg); }
+.pin-hint { margin-top: 36px; font: 500 24px var(--body); color: var(--dim); }
+
 .settings-foot { position: absolute; left: 160px; bottom: 64px; font: 500 20px var(--body); color: var(--dim); }
 
 /* ---------- search ---------- */

@@ -53,7 +53,7 @@ export function SearchScreen() {
     rows = hubs.map(hub => {
       const row = new Row({
         title: hub.title, kind: hub.type === 'episode' ? 'episode' : 'poster',
-        caption: true, items: hub.Metadata, onSelect: item => openItem(item),
+        caption: true, edition: hub.type === 'movie', items: hub.Metadata, onSelect: item => openItem(item),
       });
       setTransform(row.el, 'translateY(' + y + 'px)');
       row.y = y;

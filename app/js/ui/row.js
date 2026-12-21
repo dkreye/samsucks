@@ -9,7 +9,7 @@ const LEFT = 96;
 const BEHIND = 2;   // tiles kept to the left of focus (one is peeking on screen)
 
 export class Row {
-  constructor({ title, kind = 'poster', items = [], caption = false, onFocus, onSelect }) {
+  constructor({ title, kind = 'poster', items = [], caption = false, edition = false, onFocus, onSelect }) {
     this.kind = kind;
     this.size = KINDS[kind];
     this.step = this.size.w + GAP;
@@ -30,7 +30,7 @@ export class Row {
     this.ring.style.width = (this.size.w + 16) + 'px';
     this.ring.style.height = (this.size.h + 16) + 'px';
 
-    this.captionH = caption ? 70 : 0;
+    this.captionH = caption ? 70 + (edition ? 27 : 0) : 0;
     clip.style.height = (this.size.h + this.captionH + 24) + 'px';
     this.height = (title ? 64 : 0) + this.size.h + this.captionH + 24;
 
@@ -38,7 +38,7 @@ export class Row {
     this.poolSize = visible + BEHIND + 2;
     this.pool = [];
     for (let i = 0; i < this.poolSize; i++) {
-      const tile = createTile(kind, { caption });
+      const tile = createTile(kind, { caption, edition });
       tile.index = -1;
       this.track.appendChild(tile.el);
       this.pool.push(tile);
