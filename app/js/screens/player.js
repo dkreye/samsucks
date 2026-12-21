@@ -13,6 +13,7 @@ import * as router from '../router.js';
 import { log, warn, error } from '../util/log.js';
 import { request } from '../plex/client.js';
 import { parseSubtitles, CueTrack } from '../player/subtitles.js';
+import { stopThemeNow } from '../ui/theme-music.js';
 
 // What a 2022 Samsung (Tizen 6.5) decodes natively. No DTS on 2018+ models.
 const DIRECT = {
@@ -53,6 +54,7 @@ function cleanSubtitle(text) {
 }
 
 export function PlayerScreen(initial, { offset = null, queue = null, queueIndex = 0 } = {}) {
+  stopThemeNow(); // AVPlay gets the audio output to itself
   const el = h('div', 'screen player');
   const stage = h('div', 'player-stage', el);
   const subs = h('div', 'subs', el);

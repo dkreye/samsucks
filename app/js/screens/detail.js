@@ -9,6 +9,7 @@ import * as icons from '../ui/icons.js';
 import * as router from '../router.js';
 import { playItem } from '../nav.js';
 import { error } from '../util/log.js';
+import { playTheme, stopTheme } from '../ui/theme-music.js';
 
 const SHIFT = 400; // how far the body slides up to reveal seasons/episodes
 
@@ -41,6 +42,7 @@ export function DetailScreen(initial, { autoplay = false } = {}) {
   let zone = 'buttons';
   let alive = true;
   let shown = false;
+  let themeStarted = false; // theme music only on the first load, not on returns
 
   const isShowLike = () => item.type === 'show';
 
@@ -231,6 +233,12 @@ export function DetailScreen(initial, { autoplay = false } = {}) {
       if (!alive || !full) return;
       item = full;
       renderHeader();
+      // Theme music: the movie's or the show's (a season opens its show here).
+      const theme = item.theme || item.parentTheme || item.grandparentTheme;
+      if (!themeStarted && theme && router.top() === screen) {
+        themeStarted = true;
+        playTheme(session.server.url(theme));
+      }
       if (isShowLike()) {
         seasons = (await session.server.children(item.ratingKey)).filter(s => s.type === 'season');
         if (!alive) return;
@@ -290,9 +298,10 @@ export function DetailScreen(initial, { autoplay = false } = {}) {
     renderFocus();
   }
 
-  return {
+  const screen = {
     el,
     name: 'detail',
+    onHide() { stopTheme(); },
     onShow() {
       ambience.restore();
       // Back from the player: refresh resume points and watched state.
@@ -349,4 +358,5 @@ export function DetailScreen(initial, { autoplay = false } = {}) {
     },
     destroy() { alive = false; },
   };
+  return screen;
 }

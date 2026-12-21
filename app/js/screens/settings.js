@@ -7,6 +7,7 @@ import { setHud, hudEnabled } from '../ui/hud.js';
 import * as router from '../router.js';
 import { ServerPicker } from './login.js';
 import { error } from '../util/log.js';
+import { themeVolume, cycleThemeVolume } from '../ui/theme-music.js';
 import { useAmbience, setLegacyGradients, legacyGradients } from '../ui/backdrop.js';
 
 export function SettingsScreen() {
@@ -26,6 +27,7 @@ export function SettingsScreen() {
       { label: 'Server', value: session.server ? session.server.name : '—', run: switchServer },
       { label: 'User', value: session.user ? session.user.title : '—', run: restart, action: 'Switch' },
       { label: 'Plex account', value: 'Sign out', run: doSignOut },
+      { label: 'Theme music', value: themeVolume() ? Math.round(themeVolume() * 100) + ' %' : 'Off', run: () => { cycleThemeVolume(); build(); } },
       { label: 'Performance overlay', value: hudEnabled() ? 'On' : 'Off', run: () => { setHud(!hudEnabled()); build(); } },
       // For before/after recordings: brings back the full-screen gradients that took ~2s per repaint.
       { label: 'Demo: original slow renderer', value: legacyGradients() ? 'On' : 'Off', run: () => { setLegacyGradients(!legacyGradients()); build(); } },
