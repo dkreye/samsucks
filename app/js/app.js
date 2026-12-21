@@ -5,6 +5,7 @@ import { isTizen, registerKeys } from './platform/tizen.js';
 import { session, reconnect, signOut } from './session.js';
 import { HomeScreen } from './screens/home.js';
 import { LoginScreen } from './screens/login.js';
+import { UserPicker } from './screens/users.js';
 import { initHud } from './ui/hud.js';
 import { log, warn } from './util/log.js';
 import * as nav from './nav.js';
@@ -15,7 +16,12 @@ function goHome() {
 }
 
 function goLogin() {
-  router.reset(LoginScreen({ onDone: goHome }));
+  router.reset(LoginScreen({ onDone: goUsers }));
+}
+
+// Plex Home: ask who's watching on every start (skipped without Home users).
+function goUsers() {
+  router.reset(UserPicker({ onDone: () => { goHome(); verify(); } }));
 }
 
 async function verify() {
@@ -61,8 +67,7 @@ function start() {
     return;
   }
   if (session.token && session.server) {
-    goHome();
-    verify();
+    goUsers();
   } else {
     goLogin();
   }

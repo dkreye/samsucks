@@ -19,6 +19,24 @@ export function signIn(token, user) {
   session.user = { title: user.title || user.username, thumb: user.thumb, uuid: user.uuid };
   store.set('token', token);
   store.set('user', session.user);
+  store.set('accountToken', token);
+}
+
+// Token of the Plex account itself (admin); used to list and switch Home users.
+// Installs from before user switching only have `token`, which was the account's.
+export function accountToken() {
+  return store.get('accountToken') || session.token;
+}
+
+// Act as a Plex Home user from now on (token from switchHomeUser).
+export function switchUser(token, user) {
+  const changed = !session.user || session.user.uuid !== user.uuid;
+  if (!store.get('accountToken')) store.set('accountToken', session.token);
+  session.token = token;
+  session.user = { title: user.title, thumb: user.thumb, uuid: user.uuid };
+  store.set('token', token);
+  store.set('user', session.user);
+  if (changed) store.set('homeCache', undefined);
 }
 
 export function useServer(resource, uri) {
@@ -32,6 +50,7 @@ export function signOut() {
   session.server = null;
   store.set('token', undefined);
   store.set('user', undefined);
+  store.set('accountToken', undefined);
   store.set('server', undefined);
   store.set('homeCache', undefined);
 }
