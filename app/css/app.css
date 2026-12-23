@@ -79,17 +79,19 @@ html.playing .ambience { display: none; }
 
 .home-art {
   left: 576px; top: 0; width: 1344px; height: 756px;
-  -webkit-mask-image: linear-gradient(to right, transparent 0%, #000 42%), linear-gradient(to top, transparent 0%, #000 45%);
-  -webkit-mask-composite: source-in;
+  -webkit-mask-image: linear-gradient(to right, transparent 0%, #000 42%);
 }
+/* The bottom fade as a second, nested mask on the images: two masks on one
+   element need -webkit-mask-composite, which the Q60T (Tizen 5.5) drops. */
+.home-art .hero-img { -webkit-mask-image: linear-gradient(to top, transparent 0%, #000 45%); }
 .home-art .hero-fade { background: linear-gradient(180deg, rgba(11, 13, 18, 0.55) 0%, transparent 22%), linear-gradient(90deg, rgba(11, 13, 18, 0.5) 0%, transparent 40%); }
 
 .detail-art {
   left: 0; top: 0; width: 1920px; height: 1080px;
-  -webkit-mask-image: linear-gradient(to right, rgba(0, 0, 0, 0.18) 0%, #000 62%), linear-gradient(to top, rgba(0, 0, 0, 0.1) 0%, #000 55%);
-  -webkit-mask-composite: source-in;
+  -webkit-mask-image: linear-gradient(to right, rgba(0, 0, 0, 0.18) 0%, #000 62%);
   transition: opacity 400ms ease; will-change: opacity;
 }
+.detail-art .hero-img { -webkit-mask-image: linear-gradient(to top, rgba(0, 0, 0, 0.1) 0%, #000 55%); }
 .detail-art .hero-fade {
   background: linear-gradient(90deg, rgba(11, 13, 18, 0.82) 0%, rgba(11, 13, 18, 0.55) 38%, transparent 70%),
     linear-gradient(0deg, rgba(11, 13, 18, 0.7) 0%, transparent 40%);
