@@ -62,6 +62,7 @@ function subFor(item, kind) {
   }
   if (item.type === 'season') return item.leafCount ? item.leafCount + ' episodes' : '';
   if (item.type === 'collection') return collectionCount(item);
+  if (item.type === 'person') return item.role || '';
   return item.year || '';
 }
 

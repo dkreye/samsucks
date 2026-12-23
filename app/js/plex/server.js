@@ -117,6 +117,20 @@ export class Server {
   }
 
   // Video playlists, and the items of one in playlist order.
+  // A person's titles in the movie and show libraries, via the libraries'
+  // tag filters (fields: actor, director, writer, producer), newest first.
+  // (/library/people/<id>/media answers empty on some servers.)
+  async personMedia(id, fields) {
+    const sections = await this.sections();
+    const lists = await Promise.all([].concat.apply([], sections.map(s => fields.map(f =>
+      this.get('/library/sections/' + s.key + '/all', { [f]: id }).then(mc => mc.Metadata || [], () => [])))));
+    const seen = {};
+    const out = [];
+    lists.forEach(l => l.forEach(m => { if (!seen[m.ratingKey]) { seen[m.ratingKey] = true; out.push(m); } }));
+    return out.map((m, i) => [m, i])
+      .sort((a, b) => (b[0].year || 0) - (a[0].year || 0) || a[1] - b[1]).map(p => p[0]);
+  }
+
   async playlists() {
     const mc = await this.get('/playlists', { playlistType: 'video' });
     return mc.Metadata || [];

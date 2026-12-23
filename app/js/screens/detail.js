@@ -10,6 +10,7 @@ import * as router from '../router.js';
 import { playItem } from '../nav.js';
 import { error } from '../util/log.js';
 import { playTheme, stopTheme } from '../ui/theme-music.js';
+import { PersonScreen } from './person.js';
 
 const SHIFT = 400; // how far the body slides up to reveal seasons/episodes
 
@@ -46,7 +47,7 @@ export function DetailScreen(initial, { autoplay = false } = {}) {
   let seasonIndex = 0;
   let episodes = null;
   let editions = null; // Row of the movie's editions, when it has more than one
-  let collections = []; // one Row per manual collection containing the movie
+  let collections = []; // cast, crew, then one Row per manual collection containing the movie
   let collIndex = 0;    // which collection row has focus when zone === 'coll'
   let zone = 'buttons';
   let alive = true;
@@ -204,11 +205,42 @@ export function DetailScreen(initial, { autoplay = false } = {}) {
     return list.map(m => m.ratingKey);
   }
 
+  // Cast (Role) and crew (Director, Writer, Producer; one tile per person,
+  // jobs joined) of the item as person tiles.
+  function peopleRows() {
+    const tile = (t, role, fields) => ({
+      type: 'person', ratingKey: 'person:' + (t.id || t.tag), title: t.tag, thumb: t.thumb,
+      role, personId: t.id, fields,
+    });
+    const cast = (item.Role || []).map(r => tile(r, r.role || '', ['actor']));
+    const crew = [];
+    const byKey = {};
+    [['Director', 'Director', 'director'], ['Writer', 'Writer', 'writer'], ['Producer', 'Producer', 'producer']].forEach(([key, job, field]) => {
+      (item[key] || []).forEach(t => {
+        const k = t.id || t.tag;
+        if (byKey[k]) { byKey[k].role += ', ' + job; byKey[k].fields.push(field); return; }
+        byKey[k] = tile(t, job, [field]);
+        crew.push(byKey[k]);
+      });
+    });
+    return [{ title: 'Cast', items: cast }, { title: 'Crew', items: crew }].filter(r => r.items.length);
+  }
+
+  // Cast and crew first (right away, from the metadata), then the collections.
   async function loadCollections(editionKeysP) {
-    const groups = await session.server.collections(item);
+    collectionsWrap.innerHTML = '';
+    collections = peopleRows().map(p => {
+      const row = new Row({
+        title: p.title, kind: 'poster', caption: true, items: p.items,
+        onSelect: m => { if (m.personId) router.push(PersonScreen(m)); },
+      });
+      collectionsWrap.appendChild(row.el);
+      return row;
+    });
+    renderFocus();
+    const groups = await session.server.collections(item).catch(e => { error('collections failed', e); return []; });
     const editionKeys = await editionKeysP;
     if (!alive) return;
-    collectionsWrap.innerHTML = '';
     // A collection holding nothing but this item is skipped (its namesakes still show).
     const onlyThis = c => c.items.length === 1 && c.items[0].ratingKey === item.ratingKey;
     // Same as the editions row: skip it too.
@@ -228,7 +260,7 @@ export function DetailScreen(initial, { autoplay = false } = {}) {
       .concat(g.slice(1).sort((a, b) => byName(a.section, b.section)))))
       .filter(c => c.items.length)
       .map(c => ({ title: heading(c), items: c.items }));
-    collections = rows.map(c => {
+    rows.forEach(c => {
       const row = new Row({
         title: c.title, kind: 'poster', caption: true, edition: true, items: c.items,
         onSelect: m => {
@@ -238,9 +270,8 @@ export function DetailScreen(initial, { autoplay = false } = {}) {
       });
       collectionsWrap.appendChild(row.el);
       row.focusIndex(Math.max(0, c.items.findIndex(m => m.ratingKey === item.ratingKey)));
-      return row;
+      collections.push(row);
     });
-    if (zone === 'coll' && collIndex >= collections.length) zone = 'buttons';
     renderFocus();
   }
 
@@ -268,11 +299,13 @@ export function DetailScreen(initial, { autoplay = false } = {}) {
         renderSeasons();
         if (seasons[seasonIndex]) await loadEpisodes(seasons[seasonIndex]);
       }
-      // Collections wait for the editions so a duplicate of that row can be dropped.
+      // Collections wait for the editions so a duplicate of that row can be dropped
+      // (cast and crew don't).
       const editionKeys = item.type === 'movie'
         ? loadEditions().catch(e => { error('editions failed', e); return []; })
         : Promise.resolve([]);
-      if (item.type === 'movie' || item.type === 'show') {
+      // Episodes too: no collections, but cast and crew.
+      if (item.type === 'movie' || item.type === 'show' || item.type === 'episode') {
         loadCollections(editionKeys).catch(e => error('collections failed', e));
       }
       renderButtons();
@@ -355,6 +388,7 @@ export function DetailScreen(initial, { autoplay = false } = {}) {
       if (action === 'down') { moveZone(1); return true; }
       if (action === 'play' || action === 'playpause') {
         // A show in a collection row: open it (Play needs an episode).
+        if (zone === 'coll' && collections[collIndex].current().type === 'person') return true;
         if (zone === 'coll' && collections[collIndex].current().type !== 'movie') { collections[collIndex].select(); return true; }
         const t = zone === 'episodes' ? episodes.row.current()
           : zone === 'editions' ? editions.current().movie
