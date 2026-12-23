@@ -29,6 +29,15 @@ export function DetailScreen(initial, { autoplay = false } = {}) {
   const episodesWrap = h('div', 'detail-episodes', body);
   const editionsWrap = h('div', 'detail-editions', body);
   const collectionsWrap = h('div', 'detail-collections', body);
+  // Cover at the top right of the header; moves with the body.
+  const poster = h('img', 'detail-poster', body);
+  // Full summary when the 4-line one is cut off: ▲ from the buttons, OK.
+  const overlay = h('div', 'summary-overlay', el);
+  const overlayBox = h('div', 'summary-box', overlay);
+  const overlayTitle = h('div', 'summary-box-title', overlayBox);
+  const overlayText = h('div', 'summary-box-text', overlayBox);
+  let summaryClipped = false;
+  let overlayOpen = false;
 
   let item = initial;
   let buttons = [];
@@ -66,6 +75,15 @@ export function DetailScreen(initial, { autoplay = false } = {}) {
       .concat((item.Role || []).length ? ['Starring ' + item.Role.slice(0, 3).map(r => r.tag).join(', ')] : []);
     setText(tags, genres.concat(people).join('   ·   '));
     setText(summary, item.summary || '');
+    summaryClipped = summary.scrollHeight > summary.clientHeight + 2;
+    if (!summaryClipped && zone === 'summary') zone = 'buttons';
+    const posterPath = item.type === 'episode' ? (item.grandparentThumb || item.thumb) : item.thumb;
+    if (posterPath) {
+      poster.src = server.image(posterPath, 450, 675);
+      poster.style.display = '';
+    } else {
+      poster.style.display = 'none';
+    }
     ambience.set(item.UltraBlurColors);
     const artPath = item.type === 'episode' ? (item.grandparentArt || item.art) : item.art;
     art.set(server.image(artPath, 1920, 1080));
@@ -123,11 +141,13 @@ export function DetailScreen(initial, { autoplay = false } = {}) {
     if (episodes) episodes.row.setActive(zone === 'episodes');
     if (editions) editions.setActive(zone === 'editions');
     collections.forEach((r, i) => r.setActive(zone === 'coll' && i === collIndex));
-    let shift = zone === 'buttons' ? 0 : SHIFT;
+    toggleClass(summary, 'focus', zone === 'summary');
+    const top = zone === 'buttons' || zone === 'summary';
+    let shift = top ? 0 : SHIFT;
     // Collection rows sit at the bottom: slide them up to where the editions row lands.
     if (zone === 'coll') shift = Math.max(SHIFT, collectionsWrap.offsetTop + collections[collIndex].el.offsetTop - 160);
     setTransform(body, 'translateY(' + (-shift) + 'px)');
-    toggleClass(el, 'shifted', zone !== 'buttons');
+    toggleClass(el, 'shifted', !top);
   }
 
   async function loadEpisodes(season) {
@@ -284,8 +304,18 @@ export function DetailScreen(initial, { autoplay = false } = {}) {
   renderButtons();
   load();
 
+  function setOverlay(open) {
+    overlayOpen = open;
+    if (open) {
+      setText(overlayTitle, item.type === 'episode' ? item.grandparentTitle + '  ·  ' + item.title : item.title);
+      setText(overlayText, item.summary || '');
+      overlayText.scrollTop = 0;
+    }
+    toggleClass(overlay, 'open', open);
+  }
+
   function moveZone(dir) {
-    const order = ['buttons'];
+    const order = summaryClipped ? ['summary', 'buttons'] : ['buttons'];
     if (seasons.length > 1) order.push('seasons');
     if (episodes) order.push('episodes');
     if (editions) order.push('editions');
@@ -312,6 +342,15 @@ export function DetailScreen(initial, { autoplay = false } = {}) {
       shown = true;
     },
     onKey(action) {
+      if (overlayOpen) {
+        if (action === 'up' || action === 'down') {
+          overlayText.scrollTop += (action === 'down' ? 1 : -1) * 156;
+        } else if (action === 'back' || action === 'enter') {
+          setOverlay(false);
+        }
+        return true;
+      }
+      if (zone === 'summary' && action === 'enter') { setOverlay(true); return true; }
       if (action === 'up') { moveZone(-1); return true; }
       if (action === 'down') { moveZone(1); return true; }
       if (action === 'play' || action === 'playpause') {

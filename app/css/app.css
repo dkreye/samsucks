@@ -269,7 +269,24 @@ html.fast .row-track, html.fast .rows-track, html.fast .grid-track, html.fast .r
   font: 400 26px/1.5 var(--body); color: rgba(255, 247, 230, 0.82);
   display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden;
 }
+.detail-summary.focus { outline: 3px solid var(--cream); outline-offset: 10px; border-radius: 4px; }
 .detail-buttons { margin-top: 34px; height: 80px; white-space: nowrap; }
+.detail-poster {
+  /* From 60 px below the top edge down to just above the first row (seasons/editions). */
+  position: absolute; right: 0; top: -80px; width: 450px; height: 675px;
+  object-fit: cover; border-radius: 12px; box-shadow: 0 18px 50px rgba(0, 0, 0, 0.55);
+}
+.summary-overlay {
+  position: absolute; left: 0; top: 0; width: 1920px; height: 1080px;
+  background: rgba(11, 13, 18, 0.88); display: none;
+}
+.summary-overlay.open { display: block; }
+.summary-box { position: absolute; left: 360px; top: 140px; width: 1200px; }
+.summary-box-title { font: 700 44px var(--display); margin-bottom: 28px; }
+.summary-box-text {
+  max-height: 720px; overflow: hidden;
+  font: 400 30px/1.6 var(--body); color: rgba(255, 247, 230, 0.9); white-space: pre-line;
+}
 
 .btn {
   display: inline-flex; align-items: center; vertical-align: top;
